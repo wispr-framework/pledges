@@ -1,0 +1,17 @@
+{
+    "name": "wispr/pledges",
+    "description": "Promises you can count: pledges against a target amount, with no money ever held by the application.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.6",
+        "ext-pdo": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Wispr\\Pledges\\": "src/"
+        }
+    },
+    "minimum-stability": "alpha",
+    "prefer-stable": true
+}
