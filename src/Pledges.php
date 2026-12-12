@@ -150,6 +150,47 @@ final class Pledges
         return new Summary($targetMinor, $pledged + $paid, $paid, $contributors);
     }
 
+    /** One promise, by the token in its link. */
+    public function findByToken(string $token): ?Pledge
+    {
+        $statement = $this->pdo->prepare("SELECT * FROM {$this->table} WHERE token = :token");
+
+        if ($statement === false || !$statement->execute(['token' => $token])) {
+            return null;
+        }
+
+        $row = $statement->fetch(\PDO::FETCH_ASSOC);
+
+        return $row === false ? null : self::hydrate($row);
+    }
+
+    /**
+     * Everything promised on one gift, marked as received — the organiser's
+     * blind action: they know the amount arrived, not who sent it.
+     *
+     * @return int the number of promises confirmed
+     */
+    public function confirmTarget(int $targetId): int
+    {
+        $statement = $this->pdo->prepare(
+            "UPDATE {$this->table} SET status = :paid, paid_at = :now
+             WHERE target_id = :target AND status = :pledged",
+        );
+
+        if ($statement === false) {
+            return 0;
+        }
+
+        $statement->execute([
+            'paid' => Pledge::PAID,
+            'now' => gmdate('Y-m-d H:i:s'),
+            'target' => $targetId,
+            'pledged' => Pledge::PLEDGED,
+        ]);
+
+        return $statement->rowCount();
+    }
+
     /** @return list<Pledge> */
     public function pledges(int $targetId): array
     {
@@ -165,18 +206,7 @@ final class Pledges
         $pledges = [];
 
         foreach ($statement->fetchAll(\PDO::FETCH_ASSOC) as $row) {
-            $pledges[] = new Pledge(
-                (int) $row['id'],
-                (int) $row['target_id'],
-                (string) $row['name'],
-                $row['email'] === null ? null : (string) $row['email'],
-                (int) $row['amount_minor'],
-                (string) $row['currency'],
-                (string) $row['token'],
-                (string) $row['status'],
-                (string) $row['created_at'],
-                $row['paid_at'] === null ? null : (string) $row['paid_at'],
-            );
+            $pledges[] = self::hydrate($row);
         }
 
         return $pledges;
@@ -221,6 +251,23 @@ final class Pledges
         );
 
         return $statement !== false && $statement->execute($parameters) && $statement->rowCount() === 1;
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function hydrate(array $row): Pledge
+    {
+        return new Pledge(
+            (int) $row['id'],
+            (int) $row['target_id'],
+            (string) $row['name'],
+            $row['email'] === null ? null : (string) $row['email'],
+            (int) $row['amount_minor'],
+            (string) $row['currency'],
+            (string) $row['token'],
+            (string) $row['status'],
+            (string) $row['created_at'],
+            $row['paid_at'] === null ? null : (string) $row['paid_at'],
+        );
     }
 
     private function minimum(int $minor): string
