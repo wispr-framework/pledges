@@ -41,19 +41,25 @@ final class Pledges
             throw new PledgesError('E_PLEDGES_TARGET', 'A pledge needs a target.');
         }
 
-        if ($amountMinor < $this->minimumMinor) {
-            throw new PledgesError(
-                'E_PLEDGES_MINIMUM',
-                'The minimum contribution is ' . $this->minimum($this->minimumMinor) . '.',
-                'The fixed part of the card fee makes smaller amounts cost more than they bring.',
-            );
-        }
-
         if ($amountMinor <= 0) {
             throw new PledgesError('E_PLEDGES_AMOUNT', 'A pledge must be positive.');
         }
 
         $summary = $this->summary($targetId, $targetMinor);
+
+        // The minimum yields to what is left: on a €17 gift with €10 promised, the last
+        // contribution is €7, and refusing it would make the gift impossible to cover.
+        // The floor is therefore the smaller of the two.
+        $floor = min($this->minimumMinor, $summary->remainingMinor());
+
+        if ($amountMinor < $floor) {
+            throw new PledgesError(
+                'E_PLEDGES_MINIMUM',
+                'The minimum contribution here is ' . $this->minimum($floor) . '.',
+                'Smaller amounts are refused so a list does not fill with promises of a few cents; '
+                . 'the last contribution may be whatever is left.',
+            );
+        }
 
         if ($summary->funded()) {
             throw new PledgesError(

@@ -64,7 +64,18 @@ echo "\nrefusals\n";
 $h->throws('a full gift cannot take another pledge', fn () => $pledges->pledge($gift, $price, 5_00, 'Trop'), PledgesError::class, 'E_PLEDGES_FULL');
 $h->throws('below the minimum is refused', fn () => $pledges->pledge(99, 50_00, 4_99, 'Petit'), PledgesError::class, 'E_PLEDGES_MINIMUM');
 $h->throws('above what is left is refused', fn () => $pledges->pledge(99, 10_00, 20_00, 'Gros'), PledgesError::class, 'E_PLEDGES_OVER');
-$h->throws('a zero amount is refused', fn () => $pledges->pledge(99, 10_00, 0, 'Rien'), PledgesError::class, 'E_PLEDGES_MINIMUM');
+// Zero is not "under the minimum": it is not an amount at all, and saying so is more
+// use to whoever reads the error than a floor it never reached.
+$h->throws('a zero amount is refused', fn () => $pledges->pledge(99, 10_00, 0, 'Rien'), PledgesError::class, 'E_PLEDGES_AMOUNT');
+
+// The minimum yields to the remainder: €10 promised on a €17 gift leaves €7, and the
+// last contribution must be allowed to be exactly that, or the gift can never close.
+$h->ok('the last contribution may be the remainder', $pledges->pledge(77, 17_00, 10_00, 'Ana')->amountMinor === 10_00);
+$h->ok('and then the smaller remainder is accepted', $pledges->pledge(77, 17_00, 7_00, 'Bo')->amountMinor === 7_00);
+$h->ok('the gift is covered by those two', $pledges->summary(77, 17_00)->funded());
+
+// While there is room above the floor, the floor still holds.
+$h->throws('a euro against a full 17 leaves is still refused', fn () => $pledges->pledge(78, 17_00, 1_00, 'Cy'), PledgesError::class, 'E_PLEDGES_MINIMUM');
 
 echo "\ncancellation frees the amount\n";
 
