@@ -198,6 +198,34 @@ final class Pledges
     }
 
     /** @return list<Pledge> */
+    /**
+     * One promise, confirmed — for an organiser matching a transfer to its reference.
+     *
+     * Scoped by target as well as by id: a promise that belongs to somebody else's gift
+     * changes nothing, whatever number is posted.
+     */
+    public function confirmOne(int $pledgeId, int $targetId): bool
+    {
+        $statement = $this->pdo->prepare(
+            "UPDATE {$this->table} SET status = :paid, paid_at = :now
+             WHERE id = :id AND target_id = :target AND status = :pledged",
+        );
+
+        if ($statement === false) {
+            return false;
+        }
+
+        $statement->execute([
+            'paid' => Pledge::PAID,
+            'now' => gmdate('Y-m-d H:i:s'),
+            'id' => $pledgeId,
+            'target' => $targetId,
+            'pledged' => Pledge::PLEDGED,
+        ]);
+
+        return $statement->rowCount() === 1;
+    }
+
     public function pledges(int $targetId): array
     {
         $statement = $this->pdo->prepare(
